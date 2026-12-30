@@ -42,16 +42,25 @@ On the title screen, Space starts, N starts from stage 1, D plays a demo, and le
 
 ## Install
 
-Look for "Butt Bump" in the CardputerZero app store.
+### CardputerZero
 
-To build from source, use Docker:
+Look for "Butt Bump" in the app store.
+
+### Mac
+
+1. Download `Butt-Bump-1.0.0-mac.zip` from the [release page](https://github.com/lafine1211/butt-bump/releases/latest).
+2. Double-click it to unpack, then open "Butt Bump".
+
+Runs on Macs with Apple silicon or Intel, macOS 11 or later.
+
+### Build from source (CardputerZero)
+
+You need Docker:
 
 ```sh
 ./deploy.sh user@host      # build and install over ssh
 scripts/build-deb.sh       # make a .deb in build
 ```
-
-On a Mac, play it with `cargo run --release`.
 
 ## License
 

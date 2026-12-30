@@ -42,16 +42,25 @@
 
 ## 入れ方
 
-CardputerZero のアプリストアで「Butt Bump」を探してください。
+### CardputerZero
 
-ソースから作るときは、Docker を使います。
+アプリストアで「Butt Bump」を探してください。
+
+### Mac
+
+1. [リリースのページ](https://github.com/lafine1211/butt-bump/releases/latest)から `Butt-Bump-1.0.0-mac.zip` をダウンロードします。
+2. ダブルクリックで展開し、「Butt Bump」を開きます。
+
+macOS 11 以降の、Apple シリコンと Intel の Mac で動きます。
+
+### ソースから作る(CardputerZero)
+
+Docker を使います。
 
 ```sh
 ./deploy.sh user@host      # 組み立てて、ssh で CardputerZero に入れる
 scripts/build-deb.sh       # .deb を build に作る
 ```
-
-Mac では `cargo run --release` で遊べます。
 
 ## ライセンス
 
