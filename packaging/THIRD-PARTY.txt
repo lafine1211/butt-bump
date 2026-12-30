@@ -1,0 +1,14 @@
+Third-party software compiled into the butt-bump binary
+--------------------------------------------------------
+ab_glyph, ab_glyph_rasterizer, owned_ttf_parser   Apache-2.0
+libc, png, bitflags, cfg-if, crc32fast, fdeflate,
+flate2, adler32furious, sirocco, ttf-parser       MIT or Apache-2.0
+adler2                                            0BSD, MIT or Apache-2.0
+miniz_oxide                                       MIT, Zlib or Apache-2.0
+simd-adler32                                      MIT
+zlib-rs                                           Zlib
+Source and copyright notices: https://crates.io
+Apache License 2.0: /usr/share/common-licenses/Apache-2.0
+
+The title and icon lettering was drawn with Mochiy Pop One and ZCOOL KuaiLe
+(SIL Open Font License 1.1). The fonts themselves are not included.

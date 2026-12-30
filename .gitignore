@@ -1,0 +1,6 @@
+target/
+.DS_Store
+*.blend1
+/target-arm64
+*.blend
+/build

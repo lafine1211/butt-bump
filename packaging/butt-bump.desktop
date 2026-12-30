@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Butt Bump
+Name[ja]=おしりドン！
+Name[zh_CN]=屁股咚！
+Comment=Turn-based 3D puzzle game with a hard-rumped wombat
+TryExec=/usr/bin/butt-bump
+Exec=/usr/bin/butt-bump
+Icon=share/images/butt-bump.png
+Terminal=false
+Categories=Game;
+StartupNotify=false
