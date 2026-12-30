@@ -1,6 +1,6 @@
 {
   "package_name": "butt-bump",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "app_name": "Butt Bump",
   "bin_name": "butt-bump",
   "description": "Turn-based 3D puzzle game with a hard-rumped wombat",

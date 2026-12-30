@@ -330,11 +330,11 @@ impl Board {
             if m < self.need {
                 continue;
             }
-            // 草にも印にも出口にも、巣穴を通らずに歩いて行ける
-            let d = self.chase();
+            // 草にも印にも出口にも、巣穴や閉じた出口を通らずに歩いて行ける
+            let d = self.on_foot();
             let all = (0..CELLS).all(|c| !(matches!(self.tiles[c], Grass | Exit) || self.marks().contains(&(c as u8))) || d[c] < 99);
             // 印を全部埋めても、行けた所にはまだ行ける
-            let after = self.filled().chase();
+            let after = self.filled().on_foot();
             let open = (0..CELLS).all(|c| d[c] == 99 || after[c] < 99 || self.marks().contains(&(c as u8)));
             if all && open {
                 break;
@@ -454,7 +454,7 @@ impl Board {
     }
     /// 歩く距離(敵は数えない)。
     pub fn walk(&self, from: u8) -> [u8; CELLS] {
-        self.reach(from, true)
+        self.reach(from, true, false)
     }
     /// すべての印にフンを置いた様子。
     fn filled(&self) -> Board {
@@ -464,9 +464,13 @@ impl Board {
     }
     /// 敵が自分の所まで歩く距離。敵は巣穴に入れない。来られない所は 99。
     pub fn chase(&self) -> [u8; CELLS] {
-        self.reach(self.at, false)
+        self.reach(self.at, false, true)
     }
-    fn reach(&self, from: u8, holes: bool) -> [u8; CELLS] {
+    /// 自分が、巣穴を使わずに歩く距離。出口は、着くことはできても通り抜けられない。
+    fn on_foot(&self) -> [u8; CELLS] {
+        self.reach(self.at, false, false)
+    }
+    fn reach(&self, from: u8, holes: bool, exit: bool) -> [u8; CELLS] {
         let mut d = [99u8; CELLS];
         let mut q = [0u8; CELLS];
         let (mut a, mut b) = (0, 1);
@@ -475,6 +479,9 @@ impl Board {
         while a < b {
             let c = q[a];
             a += 1;
+            if !exit && self.tiles[c as usize] == Exit {
+                continue;
+            }
             for k in 0..4 {
                 if let Some(t) = shift(c, k) {
                     if d[t as usize] == 99 && !matches!(self.tiles[t as usize], Rock | Water | Cube) && (holes || self.tiles[t as usize] != Hole) {
@@ -1041,5 +1048,35 @@ mod tests {
                 }
             }
         }
+    }
+    /// 歩いて届くマス。閉じた出口は通れず、巣穴にも入らない。規則の側の計算は使わずに確かめる。
+    fn on_foot(b: &Board, blocked: &[u8]) -> Vec<bool> {
+        let mut seen = vec![false; CELLS];
+        let mut todo = vec![b.at];
+        while let Some(c) = todo.pop() {
+            if !std::mem::replace(&mut seen[c as usize], true) && b.tiles[c as usize] != Exit {
+                todo.extend((0..4).filter_map(|k| shift(c, k)).filter(|t| !matches!(b.tiles[*t as usize], Rock | Water | Cube | Hole) && !blocked.contains(t)));
+            }
+        }
+        seen
+    }
+    #[test]
+    fn every_mark_and_grass_is_reachable_while_the_exit_is_closed() {
+        let (mut all, mut bad) = (0, vec![]);
+        for seed in 0..400 {
+            let mut b = Board::new(seed);
+            for _ in 0..36 {
+                let now = on_foot(&b, &[]);
+                let after = on_foot(&b, b.marks());
+                let near = b.marks().iter().all(|m| now[*m as usize]) && (0..CELLS).all(|c| b.tiles[c] != Grass || now[c]);
+                let out = (0..CELLS).all(|c| !now[c] || after[c] || b.marks().contains(&(c as u8))) && (0..CELLS).any(|c| b.tiles[c] == Exit && after[c]);
+                all += 1;
+                if !near || !out {
+                    bad.push((seed, b.stage));
+                }
+                b.next_stage();
+            }
+        }
+        assert!(bad.is_empty(), "{all} 面のうち {} 面: {:?}", bad.len(), &bad[..bad.len().min(8)]);
     }
 }

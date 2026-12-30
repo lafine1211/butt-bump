@@ -1,6 +1,6 @@
 [package]
 name = "butt-bump"
-version = "1.0.0"
+version = "1.0.1"
 license = "MIT"
 description = "ウォンバットを一手ずつ動かす、お尻で戦うパズルゲーム"
 edition = "2021"

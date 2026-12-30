@@ -48,7 +48,7 @@
 
 ### Mac
 
-1. [リリースのページ](https://github.com/lafine1211/butt-bump/releases/latest)から `Butt-Bump-1.0.0-mac.zip` をダウンロードします。
+1. [リリースのページ](https://github.com/lafine1211/butt-bump/releases/latest)から `Butt-Bump-1.0.1-mac.zip` をダウンロードします。
 2. ダブルクリックで展開し、「Butt Bump」を開きます。
 
 macOS 11 以降の、Apple シリコンと Intel の Mac で動きます。
