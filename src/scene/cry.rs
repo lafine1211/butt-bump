@@ -17,12 +17,11 @@ pub(super) enum Cry {
     Scrub,
     End,
 }
-/// 1 つの掛け声の高さ(幅は 320)
-const TALL: usize = 64;
+const CRIES: usize = Cry::End as usize + 1;
 
 fn sheet() -> &'static [Vec<Image>; 3] {
     static S: std::sync::OnceLock<[Vec<Image>; 3]> = std::sync::OnceLock::new();
-    S.get_or_init(|| [&include_bytes!("../../assets/words_ja.png")[..], include_bytes!("../../assets/words_en.png"), include_bytes!("../../assets/words_zh.png")].map(|d| Image::png(d).slices(TALL)))
+    S.get_or_init(|| [&include_bytes!("../../assets/words_ja.png")[..], include_bytes!("../../assets/words_en.png"), include_bytes!("../../assets/words_zh.png")].map(|d| Image::png(d).slices(CRIES)))
 }
 
 /// 最初の掛け声で止まらないよう、裏で読んでおく。
@@ -46,6 +45,6 @@ mod tests {
     use super::*;
     #[test]
     fn every_language_has_every_cry() {
-        assert!(sheet().iter().all(|s| s.len() == Cry::End as usize + 1));
+        assert!(sheet().iter().all(|s| s.len() == CRIES));
     }
 }

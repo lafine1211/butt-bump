@@ -128,8 +128,9 @@ impl Image {
 }
 
 impl Image {
-    /// 縦に並んだ絵を、高さ `h` ずつに分ける。
-    pub fn slices(self, h: usize) -> Vec<Image> {
+    /// 縦に並んだ絵を、同じ高さの `n` 枚に分ける。
+    pub fn slices(self, n: usize) -> Vec<Image> {
+        let h = self.h / n;
         self.px.chunks(self.w * h).map(|p| Image { w: self.w, h, px: p.to_vec() }).collect()
     }
     /// 横と縦の割合(0〜1)の位置の色。横は反対側へ続く。
