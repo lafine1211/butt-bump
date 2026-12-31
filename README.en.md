@@ -30,6 +30,8 @@ Foes move one turn each time you do. Arrows always show their next move, so no q
 | M | Sound (music and effects, effects only, off) |
 | Q | Quit |
 
+On launch, a short movie tells the story of a wombat in Australia. Space takes you to the title screen.
+
 On the title screen, Space starts, N starts from stage 1, D plays a demo, and left / right turn the pages about the animals and the rules.
 
 ## Features
@@ -37,7 +39,7 @@ On the title screen, Space starts, N starts from stage 1, D plays a demo, and le
 - The land changes every 5 stages: Dry Land, River Land, Rocky Hills, Snowfield, Burnt Forest and Moonlit Wilds. A boss waits at the end of each.
 - Pick 1 or 2 of 12 perks after each stage.
 - Progress is saved at every stage. A lost stage can be retried as often as you like for 50 points.
-- After stage 30, you can keep going in endless mode.
+- Clear stage 30 to see the ending. After that, you can keep going in endless mode.
 - The language follows the system setting: Japanese, Chinese, or English for everything else.
 
 ## Install

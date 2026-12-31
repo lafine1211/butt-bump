@@ -127,6 +127,24 @@ impl Image {
     }
 }
 
+impl Image {
+    /// 縦に並んだ絵を、高さ `h` ずつに分ける。
+    pub fn slices(self, h: usize) -> Vec<Image> {
+        self.px.chunks(self.w * h).map(|p| Image { w: self.w, h, px: p.to_vec() }).collect()
+    }
+    /// 横と縦の割合(0〜1)の位置の色。横は反対側へ続く。
+    pub fn tone(&self, u: f32, w: f32) -> V3 {
+        let (x, y) = (u * self.w as f32 - 0.5, (w * self.h as f32 - 0.5).clamp(0.0, self.h as f32 - 1.001));
+        let (i, j) = (x.floor(), y.floor());
+        let (fx, fy) = (x - i, y - j);
+        let row = |r: usize| {
+            let q = |k: i32| self.px[r * self.w + k.rem_euclid(self.w as i32) as usize].0;
+            q(i as i32).lerp(q(i as i32 + 1), fx)
+        };
+        row(j as usize).lerp(row(j as usize + 1), fy)
+    }
+}
+
 impl Render {
     pub fn new() -> Render {
         Render {
@@ -319,6 +337,15 @@ impl Render {
         if x >= 0 && y >= 0 && (x as usize) < W && (y as usize) < H {
             let i = y as usize * W + x as usize;
             self.px[i] = self.px[i].lerp(c, a.clamp(0.0, 1.0));
+        }
+    }
+    /// 左上から `w`×`h` の範囲に、場所ごとの色と濃さを重ねる。
+    pub fn paint(&mut self, w: usize, h: usize, f: impl Fn(f32, f32) -> (V3, f32)) {
+        for y in 0..h {
+            for x in 0..w {
+                let (c, a) = f(x as f32, y as f32);
+                self.put(x as i32, y as i32, c, a);
+            }
         }
     }
     /// 絵を、中心を決めて伸び縮みさせて重ねる。

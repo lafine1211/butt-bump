@@ -1,12 +1,13 @@
-//! タイトル画面で順に見せる、タイトル、登場する動物、遊び方。
+//! タイトル画面で順に見せる、タイトル、登場する動物、遊び方、物語。
 use crate::board::*;
 use crate::lang::l;
 use crate::play::{Fx, Game, DT};
+use crate::story;
 
 /// 動物の紹介の数と、遊び方の数
 pub const CAST: usize = 5;
 pub const RULES: usize = 5;
-const PAGES: usize = 1 + CAST + RULES;
+const PAGES: usize = 1 + CAST + RULES + 1;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Page {
@@ -14,6 +15,7 @@ pub enum Page {
     /// ウォンバット(None)と敵
     Cast(usize, Option<Kind>),
     Rule(usize),
+    Story,
 }
 
 #[derive(Default)]
@@ -58,11 +60,24 @@ fn lesson(k: usize) -> (Board, Script) {
 }
 
 impl Intro {
+    /// 起動したときは、物語から始める。
+    pub fn opening() -> Intro {
+        Intro { page: PAGES - 1, ..Intro::default() }
+    }
+    /// 物語の途中なら、タイトルへ進む。
+    pub fn skip(&mut self) -> bool {
+        let on = self.page() == Page::Story;
+        if on {
+            self.turn(true);
+        }
+        on
+    }
     pub fn page(&self) -> Page {
         match self.page {
             0 => Page::Logo,
             n if n <= CAST => Page::Cast(n, [None, Some(Kind::Fox), Some(Kind::Dingo), Some(Kind::Eagle), Some(Kind::Boss)][n - 1]),
-            n => Page::Rule(n - CAST - 1),
+            n if n <= CAST + RULES => Page::Rule(n - CAST - 1),
+            _ => Page::Story,
         }
     }
     /// 遊び方を見せている盤。
@@ -111,6 +126,10 @@ impl Intro {
                 } else {
                     true
                 }
+            }
+            (Page::Story, _) => {
+                story::step(self.t, fx);
+                self.t >= story::OVER
             }
             _ => self.t > 5.0,
         };
@@ -183,6 +202,6 @@ mod tests {
             seen.push(p);
         }
         assert_eq!((i.page(), seen.len()), (Page::Logo, PAGES));
-        assert!((60.0..110.0).contains(&secs), "ひと回り {secs} 秒");
+        assert!((100.0..150.0).contains(&secs), "ひと回り {secs} 秒");
     }
 }

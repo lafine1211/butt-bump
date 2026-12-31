@@ -9,7 +9,11 @@ use crate::render::*;
 use crate::text::Text;
 use std::f32::consts::{PI, TAU};
 
+mod cry;
 mod ending;
+mod story;
+
+use cry::Cry;
 
 const WHITE: V3 = v(1.0, 1.0, 1.0);
 const YELLOW: V3 = v(1.0, 0.86, 0.2);
@@ -49,6 +53,8 @@ pub struct Scene {
     shake: f32,
     /// 大きく出す言葉、色、出してからの秒数、大きさ
     word: (String, V3, f32, f32),
+    /// 絵の掛け声と、出してからの秒数、大きさ
+    cry: (Cry, f32, f32),
 }
 
 /// 動物の姿勢。
@@ -115,7 +121,8 @@ impl Scene {
                 [Image::png(include_bytes!(concat!("../assets/logo_", $n, "0.png"))), Image::png(include_bytes!(concat!("../assets/logo_", $n, "1.png")))]
             };
         }
-        Scene { logo: [logo!("ja"), logo!("en"), logo!("zh")], m: Models::new(), r: Render::new(), text, bits: vec![], eye: V3::default(), look: V3::default(), clock: 0.0, rng: Rng(77), shake: 0.0, word: (String::new(), WHITE, 9.0, 24.0) }
+        cry::ready();
+        Scene { logo: [logo!("ja"), logo!("en"), logo!("zh")], m: Models::new(), r: Render::new(), text, bits: vec![], eye: V3::default(), look: V3::default(), clock: 0.0, rng: Rng(77), shake: 0.0, word: (String::new(), WHITE, 9.0, 24.0), cry: (Cry::Bump, 9.0, 1.0) }
     }
 
     fn puff(&mut self, p: V3, n: usize, speed: f32, size: f32, c: V3, fall: f32) {
@@ -130,6 +137,12 @@ impl Scene {
     }
     fn say(&mut self, s: &str, c: V3) {
         self.word = (s.into(), c, 0.0, 24.0);
+        self.cry.1 = 9.0;
+    }
+    /// 絵の掛け声を出す。
+    fn cry(&mut self, c: Cry) {
+        self.cry = (c, 0.0, if c == Cry::Bump { 0.86 } else { 0.72 });
+        self.word.2 = 9.0;
     }
 
     /// 絵だけの動きを、1 コマぶん進める。
@@ -150,8 +163,7 @@ impl Scene {
                 Fx::Boom(p) => {
                     self.puff(p, 22, 4.0, 0.12, YELLOW, 6.0);
                     self.shake = 1.0;
-                    self.say(l("ドン！", "BUMP!", "咚！"), YELLOW);
-                    self.word.3 = 38.0;
+                    self.cry(Cry::Bump);
                 }
                 Fx::Crash(p) => {
                     self.puff(p, 12, 2.6, 0.12, WHITE, 5.0);
@@ -160,50 +172,49 @@ impl Scene {
                 Fx::Ko(p, n, into) => {
                     let wet = into == Tile::Water;
                     self.puff(p + up, 18, 3.0, 0.11, if wet { BLUE } else { YELLOW }, 6.0);
-                    let s = match (n, wet, into) {
-                        (2.., ..) => fill(l("{}れんぱつ！", "{} in a row!", "{}连击！"), &[&n]),
-                        (_, true, _) => l("ザブーン！", "SPLASH!", "扑通！").into(),
-                        (_, _, Tile::Hole) => l("ストン！", "Down it goes!", "掉下去了！").into(),
-                        _ => l("やった！", "Got it!", "太棒了！").into(),
-                    };
-                    self.say(&s, if wet { BLUE } else { YELLOW });
+                    match (n, into) {
+                        (2.., _) => self.say(&fill(l("{}れんぱつ！", "{} in a row!", "{}连击！"), &[&n]), YELLOW),
+                        (_, Tile::Water) => self.cry(Cry::Splash),
+                        (_, Tile::Hole) => self.cry(Cry::Down),
+                        _ => self.cry(Cry::Got),
+                    }
                 }
                 Fx::Put(c) => self.puff(spot(c), 6, 1.2, 0.08, SOIL, 3.0),
                 Fx::Fill(c) => {
                     self.puff(spot(c) + up, 20, 2.4, 0.09, YELLOW, 3.0);
-                    self.say(l("ピタッ！", "Perfect fit!", "正好！"), YELLOW);
+                    self.cry(Cry::Fit);
                 }
                 Fx::Splash(c) => {
                     self.puff(spot(c), 24, 3.0, 0.11, BLUE, 7.0);
-                    self.say(l("川をうめた！", "River filled!", "填平了河！"), BLUE);
+                    self.cry(Cry::River);
                 }
                 Fx::Shatter(c) => self.puff(spot(c) + up, 18, 3.2, 0.12, v(0.62, 0.42, 0.24), 6.0),
                 Fx::Dig(c) => self.puff(spot(c), 18, 2.2, 0.13, SOIL, 5.0),
                 Fx::Clang(p) => {
                     self.puff(p, 12, 2.4, 0.08, WHITE, 3.0);
-                    self.say(l("カチン！", "CLANG!", "铛！"), BLUE);
+                    self.cry(Cry::Clang);
                 }
                 Fx::Ouch(p) => {
                     self.puff(p + up, 14, 2.6, 0.11, RED, 5.0);
                     self.shake = 1.0;
-                    self.say(l("いたっ！", "Ouch!", "好痛！"), RED);
+                    self.cry(Cry::Ouch);
                 }
                 Fx::Dawn => {
                     self.puff(g.me + up * 2.0, 18, 2.0, 0.10, ORANGE, 2.0);
                     self.shake = 0.5;
                     self.say(l("朝日がまぶしい！ -1", "Sunburn! -1", "阳光刺眼！-1"), YELLOW);
                 }
-                Fx::Soon(0) => self.say(l("朝になった！", "Sunrise!", "天亮了！"), YELLOW),
+                Fx::Soon(0) => self.cry(Cry::Sunrise),
                 Fx::Soon(n) => {
                     let s = fill(l("朝まであと {} 手", "Dawn in {}!", "离天亮还有 {} 步"), &[&n]);
                     self.say(&s, YELLOW);
                 }
                 Fx::Open => {
                     self.puff(spot(g.b.tiles.iter().position(|t| *t == Tile::Exit).unwrap_or(3) as u8) + up, 30, 3.0, 0.10, YELLOW, 3.0);
-                    self.say(l("出口が開いた！", "Exit open!", "出口打开了！"), YELLOW);
+                    self.cry(Cry::Open);
                 }
                 Fx::Spawn(c) => self.puff(spot(c), 12, 1.6, 0.13, VIOLET, 2.0),
-                Fx::Clear | Fx::Win | Fx::Lose => self.word.2 = 9.0,
+                Fx::Clear | Fx::Win | Fx::Lose => (self.word.2, self.cry.1) = (9.0, 9.0),
                 Fx::Yelp(_) | Fx::Thrust | Fx::Miss | Fx::Swoop | Fx::No | Fx::Pick | Fx::Undo | Fx::Trot(_) | Fx::Twinkle | Fx::Home => {}
                 // 柱にこすれて、毛とほこりが舞う
                 Fx::Rub(_) => self.puff(v(0.78, 0.5, -0.1), 5, 0.9, 0.05, v(0.72, 0.62, 0.50), 1.5),
@@ -215,6 +226,7 @@ impl Scene {
         }
         self.clock += DT;
         self.word.2 += DT;
+        self.cry.1 += DT;
         self.shake = (self.shake - DT * 4.0).max(0.0);
         for b in &mut self.bits {
             b.t += DT;
@@ -362,6 +374,7 @@ impl Scene {
         match g.intro.page() {
             Page::Logo => self.logo(g),
             Page::Cast(n, who) => self.meet(g, n, who),
+            Page::Story => self.story(g.intro.t),
             Page::Rule(k) => {
                 if let Some(b) = g.intro.board() {
                     self.lesson(g, b, k);
@@ -424,9 +437,8 @@ impl Scene {
             self.r.dot(b.p, b.size * (1.0 - b.t / b.life), b.c, 1.0);
         }
         if k > 0.3 && t < WIND {
-            let s = l("ゴシゴシ", "scritch scratch", "蹭蹭");
             let (dx, dy) = ((t * 23.0).sin() * 1.5, sway * 4.0);
-            self.text.draw(&mut self.r, 262.0 + dx, 74.0 + dy, 0.5, s, 17.0, WHITE);
+            self.stamp(Cry::Scrub, 258.0 + dx, 82.0 + dy, 0.5, 1.0);
         }
         // 前半の字は上から降り、後半の字は手前から打ち込まれる
         let [first, second] = &self.logo[lang::now()];
@@ -932,6 +944,10 @@ impl Scene {
         self.r.ring(8.0, 8.0, 6.0, 13.0, YELLOW, 1.0);
     }
     fn shout(&mut self) {
+        let (c, t, k) = self.cry;
+        if t < if matches!(c, Cry::Open | Cry::River | Cry::Sunrise) { 1.3 } else { 0.8 } {
+            self.burst(c, 116.0, 32.0, k, t);
+        }
         let (s, c, at, big) = &self.word;
         // 長い文は、読めるだけ長く出す
         if *at < if s.chars().count() > 7 { 1.3 } else { 0.7 } {

@@ -222,7 +222,10 @@ impl Audio {
     pub fn follow(&mut self, g: &Game) {
         // 最後の面を越えたら、締めくくりの曲を早めに作り始める
         let last = matches!(g.phase, Phase::Ending | Phase::Win) || g.phase == Phase::Clear && g.b.stage == crate::board::STAGES;
-        let song = if g.phase == Phase::Title {
+        let song = if g.phase == Phase::Title && g.intro.page() == crate::intro::Page::Story {
+            // 物語は、乾いた土地の曲で始める
+            (1, false)
+        } else if g.phase == Phase::Title {
             (0, false)
         } else if last {
             (music::HOME, false)

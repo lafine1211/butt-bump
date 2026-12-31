@@ -1,4 +1,5 @@
 //! 締めくくりの絵。夜明け、最後のドン、6 つの土地の帰り道、巣穴で眠るまで。
+use super::cry::Cry;
 use super::*;
 use crate::ending::*;
 
@@ -6,10 +7,10 @@ use crate::ending::*;
 const WIDE: f32 = 6.4;
 const LANDS: i32 = 6;
 /// 巣穴の位置
-const DEN: f32 = WIDE * 5.72;
-const DEN_Z: f32 = 1.35;
+pub(super) const DEN: f32 = WIDE * 5.72;
+pub(super) const DEN_Z: f32 = 1.35;
 /// 夜明けと最後のドンの場所
-const HILL: f32 = -30.0;
+pub(super) const HILL: f32 = -30.0;
 const LEFT: f32 = -PI / 2.0;
 
 /// 横の位置にある土地。
@@ -72,7 +73,7 @@ impl Scene {
             self.text.draw(&mut self.r, 315.0, 3.0, 1.0, g.note.0, 10.5, PALE);
         }
     }
-    fn aim_at(&mut self, eye: V3, look: V3, fov: f32) {
+    pub(super) fn aim_at(&mut self, eye: V3, look: V3, fov: f32) {
         let k = self.shake * self.shake * 0.05;
         let j = v(self.rng.range(-k, k), self.rng.range(-k, k), 0.0);
         (self.eye, self.look) = (eye + j, look + j);
@@ -83,7 +84,7 @@ impl Scene {
         self.text.fit(&mut self.r, 160.0, 146.0, 0.5, s, 15.0, 306.0, c);
     }
     /// 土地の色が続く地面と、草木と岩。
-    fn ground(&mut self) {
+    pub(super) fn ground(&mut self) {
         let lit = self.r.ambient + self.r.light * 0.62;
         let (x0, fog) = ((self.eye.x / 1.6).floor() as i32, self.r.fog);
         for j in -2..11 {
@@ -138,7 +139,7 @@ impl Scene {
     fn river(&self, x: f32) -> f32 {
         x - WIDE * 4.5
     }
-    fn dizzy(&mut self, kind: Kind, p: V3, yaw: f32, k: f32) {
+    pub(super) fn dizzy(&mut self, kind: Kind, p: V3, yaw: f32, k: f32) {
         self.shadow(p, 0.55 * k, 0.45);
         let t = self.clock + p.x;
         let at = M::ID.mv(p.x, p.y, p.z).ry(yaw).rz((t * 4.0).sin() * 0.10).scale(k, k, k);
@@ -204,8 +205,7 @@ impl Scene {
             self.r.rect(0, 0, W as i32, H as i32, WHITE, 0.6 * (1.0 - after / 0.12));
         }
         if (0.0..1.15).contains(&after) {
-            let size = (54.0 * (1.0 + 0.5 * (1.0 - smooth(after / 0.14)))).round();
-            self.text.draw(&mut self.r, 160.0, 34.0 - size / 2.0, 0.5, l("ドン！", "BUMP!", "咚！"), size, YELLOW);
+            self.burst(Cry::Bump, 160.0, 42.0, 1.05, after);
         }
         // 空の星になる
         let s = t - STAR;
@@ -269,10 +269,9 @@ impl Scene {
             self.subtitle(l("来た道を、とことこ帰る", "Trotting back the way we came", "沿着来时的路，慢慢走回家"), WHITE);
         } else if t > FIN {
             let k = smooth((t - FIN) / 0.6);
-            let size = 38.0;
-            self.text.draw(&mut self.r, 160.0, 16.0 - (1.0 - k) * 70.0, 0.5, l("おしまい", "The End", "剧终"), size, YELLOW);
+            self.stamp(Cry::End, 160.0, 36.0 - (1.0 - k) * 76.0, 1.0, 1.0);
             if t > FIN + 1.0 {
-                self.text.draw(&mut self.r, 160.0, 146.0, 0.5, l("制作  lafine1211", "Made by  lafine1211", "制作  lafine1211"), 13.0, WHITE);
+                self.text.draw(&mut self.r, 160.0, 146.0, 0.5, l("制作  Lafine Systems Design", "Made by  Lafine Systems Design", "制作  Lafine Systems Design"), 13.0, WHITE);
             }
         } else if t > SLEEP {
             self.subtitle(l("おやすみ。また、夜に", "Sleep tight. See you at nightfall", "晚安，夜里再见"), WHITE);
@@ -299,7 +298,7 @@ impl Scene {
         }
     }
     /// 巣穴と、わきに積んだフン。
-    fn den(&mut self) {
+    pub(super) fn den(&mut self) {
         if (DEN - self.eye.x).abs() > 9.0 {
             return;
         }

@@ -19,6 +19,7 @@ mod models;
 mod play;
 mod render;
 mod scene;
+mod story;
 mod text;
 
 use board::*;
@@ -36,6 +37,7 @@ fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("--shots") => shots(scene, &std::env::args().nth(2).unwrap_or("target/shots".into())),
         Some("--ending") => ending(scene, &std::env::args().nth(2).unwrap_or("target/ending".into())),
+        Some("--story") => story(scene, &std::env::args().nth(2).unwrap_or("target/story".into())),
         Some("--bench") => bench(scene),
         Some("--songs") => songs(&std::env::args().nth(2).unwrap_or("target/songs".into())),
         _ => host::play(scene),
@@ -46,6 +48,7 @@ fn main() {
 struct Store(u32);
 impl Store {
     fn load(g: &mut Game) -> Store {
+        g.intro = intro::Intro::opening();
         g.best = std::fs::read_to_string(data("best")).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(0);
         g.resume = std::fs::read_to_string(data("run")).ok().map(|s| s.trim().to_string()).filter(|s| Game::saved_stage(s).is_some());
         Store(g.best)
@@ -158,7 +161,7 @@ fn shots(mut scene: scene::Scene, dir: &str) {
     for i in 0..3 {
         lang::set(i);
         let mut g = Game::new(5);
-        for f in 0..60 * 85 {
+        for f in 0..60 * 130 {
             g.step();
             let ev = std::mem::take(&mut g.fx);
             scene.update(&g, &ev);
@@ -240,6 +243,25 @@ fn shots(mut scene: scene::Scene, dir: &str) {
     }
 }
 
+/// 物語を、半秒ごとに画像へ書き出す。
+fn story(mut scene: scene::Scene, dir: &str) {
+    std::fs::create_dir_all(dir).unwrap();
+    let mut g = Game::new(5);
+    g.intro = intro::Intro::opening();
+    for f in 0.. {
+        g.step();
+        let ev = std::mem::take(&mut g.fx);
+        scene.update(&g, &ev);
+        if g.intro.page() != intro::Page::Story {
+            return;
+        }
+        if f % 30 == 15 {
+            lang::set(f / 30 % 3);
+            scene.draw(&g);
+            write_png(&scene, &format!("{dir}/{:04}.png", f * 100 / 60));
+        }
+    }
+}
 /// 締めくくりを、半秒ごとに画像へ書き出す。言葉は 1 コマずつ替える。
 fn ending(mut scene: scene::Scene, dir: &str) {
     std::fs::create_dir_all(dir).unwrap();
@@ -287,13 +309,13 @@ fn bench(mut scene: scene::Scene) {
         scene.r.rgb565(&mut out);
         into.push((t.elapsed().as_secs_f32() * 1000.0, scene.r.tris));
     };
-    let (mut title, mut board) = (vec![], vec![]);
+    let (mut tale, mut title, mut board) = (vec![], vec![], vec![]);
     let mut g = Game::new(5);
-    for f in 0..60 * 85 {
+    for f in 0..60 * 130 {
         g.step();
         let ev = std::mem::take(&mut g.fx);
         if f % 6 == 0 {
-            draw(&g, &ev, &mut title);
+            draw(&g, &ev, if g.intro.page() == intro::Page::Story { &mut tale } else { &mut title });
         }
     }
     auto(5, 1500, |g, ev| draw(g, ev, &mut board));
@@ -307,7 +329,7 @@ fn bench(mut scene: scene::Scene) {
             draw(&g, &ev, &mut last);
         }
     }
-    for (name, mut all) in [("タイトル", title), ("盤", board), ("締めくくり", last)] {
+    for (name, mut all) in [("物語", tale), ("タイトル", title), ("盤", board), ("締めくくり", last)] {
         let first = all.remove(0).0;
         let n = all.len();
         let (sum, tris) = all.iter().fold((0.0, 0), |(s, t), a| (s + a.0, t.max(a.1)));

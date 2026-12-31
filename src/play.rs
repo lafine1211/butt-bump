@@ -249,6 +249,11 @@ impl Game {
             (self.best, self.resume) = (best, resume);
             return;
         }
+        // 物語の途中では、始める代わりにタイトルを見せる
+        let begin = matches!(c, Cmd::Space | Cmd::New | Cmd::Act(Act::Dig));
+        if self.phase == Phase::Title && begin && !self.help && self.intro.skip() {
+            return;
+        }
         if self.phase == Phase::Title && c == Cmd::Act(Act::Dig) {
             self.demo = true;
             self.enter();
@@ -950,6 +955,28 @@ mod tests {
             won += (g.phase == Phase::Win) as i32;
         }
         assert!(won > 0 && lost > 0, "勝ち {won} 負け {lost}");
+    }
+    #[test]
+    fn the_story_leads_to_the_title_and_not_straight_into_a_game() {
+        use crate::intro::Page;
+        for c in [Cmd::Space, Cmd::New, Cmd::Act(Act::Dig)] {
+            let mut g = Game::new(3);
+            g.intro = Intro::opening();
+            (0..90).for_each(|_| g.step());
+            assert_eq!(g.intro.page(), Page::Story);
+            g.cmd(c);
+            assert_eq!((g.phase, g.intro.page(), g.demo), (Phase::Title, Page::Logo, false), "{c:?}");
+            g.cmd(Cmd::Space);
+            assert_eq!((g.phase, g.b.stage), (Phase::Board, 1));
+        }
+        // 放っておいても、タイトルへ進む
+        let mut g = Game::new(3);
+        g.intro = Intro::opening();
+        (0..60 * 44).for_each(|_| g.step());
+        assert_eq!(g.intro.page(), Page::Logo);
+        for f in [Fx::Slam, Fx::Clang(V3::default())] {
+            assert_eq!(g.fx.iter().filter(|x| **x == f).count(), 1, "{f:?}");
+        }
     }
     /// 最後の面を越えたところ。
     fn cleared() -> Game {

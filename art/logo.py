@@ -1,4 +1,4 @@
-"""題のロゴを作る。Chrome で SVG を 320×70 の透ける PNG にする。
+"""タイトルのロゴを作る。Chrome で SVG を 320×70 の透ける PNG にする。
 使い方: python3 art/logo.py 字体のあるフォルダ
 字体は Mochiy Pop One と ZCOOL KuaiLe(どちらも SIL Open Font License)。"""
 import math, os, subprocess, sys, tempfile
@@ -58,16 +58,20 @@ CSS = "".join(f"@font-face{{font-family:{n};src:url('file://{FONTS}/{f}')}}" for
 DEFS = """<defs><linearGradient id="fur" x1="0" y1="0" x2="0" y2="1"><stop offset=".1" stop-color="#f3c18a"/><stop offset=".9" stop-color="#a9602c"/></linearGradient>
 <linearGradient id="coat" x1="0" y1="0" x2="0" y2="1"><stop offset=".1" stop-color="#7d6859"/><stop offset=".65" stop-color="#9c8570"/><stop offset="1" stop-color="#dcc39c"/></linearGradient>
 <linearGradient id="hot" x1="0" y1="0" x2="0" y2="1"><stop offset=".15" stop-color="#fff04a"/><stop offset=".55" stop-color="#ffc21a"/><stop offset=".95" stop-color="#f2650f"/></linearGradient></defs>"""
-tmp = tempfile.mkdtemp()
-jobs = []
-for name, parts in LOGOS.items():
-    for i, body in enumerate(parts):
-        page = f"{tmp}/{name}{i}.html"
-        open(page, "w").write(f'<meta charset="utf-8"><style>{CSS}body{{margin:0}}svg{{display:block}}</style><svg width="320" height="70" stroke-linejoin="round">{DEFS}{body}</svg>')
+def shoot(pages, w):
+    """(名前, 高さ, 中身) を、それぞれ透ける PNG にする。"""
+    tmp = tempfile.mkdtemp()
+    jobs = []
+    for name, h, body in pages:
+        page = f"{tmp}/{name}.html"
+        open(page, "w").write(f'<meta charset="utf-8"><style>{CSS}body{{margin:0}}svg{{display:block}}</style><svg width="{w}" height="{h}" stroke-linejoin="round">{DEFS}{body}</svg>')
         jobs.append(subprocess.Popen([CHROME, "--headless", "--disable-gpu", "--allow-file-access-from-files", "--hide-scrollbars", "--default-background-color=00000000",
-                                      f"--user-data-dir={tmp}/{name}{i}", "--window-size=320,70", f"--screenshot={OUT}/logo_{name}{i}.png", f"file://{page}"], stderr=subprocess.DEVNULL))
-for j in jobs:
-    try:
-        j.wait(9)
-    except subprocess.TimeoutExpired:
-        j.kill()  # 画像を書いたあとも終わらないことがある
+                                      f"--user-data-dir={tmp}/{name}", f"--window-size={w},{h}", f"--screenshot={OUT}/{name}.png", f"file://{page}"], stderr=subprocess.DEVNULL))
+    for j in jobs:
+        try:
+            j.wait(9)
+        except subprocess.TimeoutExpired:
+            j.kill()  # 画像を書いたあとも終わらないことがある
+
+if __name__ == "__main__":
+    shoot([(f"logo_{name}{i}", 70, body) for name, parts in LOGOS.items() for i, body in enumerate(parts)], 320)

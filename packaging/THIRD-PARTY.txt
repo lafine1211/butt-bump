@@ -10,5 +10,6 @@ zlib-rs                                           Zlib
 Source and copyright notices: https://crates.io
 Apache License 2.0: /usr/share/common-licenses/Apache-2.0
 
-The title and icon lettering was drawn with Mochiy Pop One and ZCOOL KuaiLe
+The lettering of the title, icon and shouts was drawn with Mochiy Pop One and ZCOOL KuaiLe
 (SIL Open Font License 1.1). The fonts themselves are not included.
+The coastlines of the globe come from Natural Earth (public domain).
