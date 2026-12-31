@@ -220,7 +220,15 @@ impl Audio {
     }
     /// 場面に合う曲を流す。
     pub fn follow(&mut self, g: &Game) {
-        let song = if g.phase == Phase::Title { (0, false) } else { (1 + g.b.land(), g.b.stage.is_multiple_of(crate::board::LAND)) };
+        // 最後の面を越えたら、締めくくりの曲を早めに作り始める
+        let last = matches!(g.phase, Phase::Ending | Phase::Win) || g.phase == Phase::Clear && g.b.stage == crate::board::STAGES;
+        let song = if g.phase == Phase::Title {
+            (0, false)
+        } else if last {
+            (music::HOME, false)
+        } else {
+            (1 + g.b.land(), g.b.stage.is_multiple_of(crate::board::LAND))
+        };
         if self.song != Some(song) {
             self.song = Some(song);
             // 曲を作るあいだ、画面を止めない
@@ -276,6 +284,9 @@ impl Audio {
                 p(6, 0.55, 0.7);
             }
             Fx::Rub(up) => p(18, if up { 1.15 } else { 0.9 }, 0.8),
+            Fx::Trot(a) => p(2, if a { 1.0 } else { 1.15 }, 0.5),
+            Fx::Twinkle => p(1, 1.7, 0.6),
+            Fx::Home => p(5, 0.6, 0.8),
             Fx::Miss => p(5, 1.5, 0.5),
             Fx::Swoop => p(9, 0.8, 0.9),
             Fx::Dawn => {

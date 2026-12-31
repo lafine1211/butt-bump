@@ -1,11 +1,12 @@
-//! 曲。題の画面と 6 つの土地のぶんを、譜面から計算で作る。
+//! 曲。タイトル画面と 6 つの土地のぶんを、譜面から計算で作る。
 use crate::math::Rng;
 use std::f32::consts::TAU;
 
 /// 曲の細かさ(1 秒の点の数)。鳴らすときに、出力に合わせて伸ばす。
 pub const RATE: f32 = 24000.0;
-/// 題、土地 6 つ
-pub const SONGS: usize = 7;
+/// タイトル、土地 6 つ、締めくくり
+pub const SONGS: usize = 8;
+pub const HOME: usize = 7;
 
 /// 楽器
 #[derive(Clone, Copy, PartialEq)]
@@ -45,17 +46,20 @@ struct Song {
     bars: [(&'static str, &'static str); 16],
 }
 
+/// タイトルと締めくくりで使う、ウォンバットの旋律
+const WOMBAT: [(&str, &str); 16] = [
+    ("C", "e5 - g5 - e5 - c5 -"), ("C", "e5 g5 . g5 a5 - g5 -"), ("F", "f5 - a5 - f5 - c5 -"), ("C", "e5 - - - g4 - - ."),
+    ("C", "e5 - g5 - e5 - c5 -"), ("Am", "a4 c5 . c5 e5 - c5 -"), ("G", "d5 - b4 - g4 a4 b4 d5"), ("C", "c5 - . g4 c5 - . ."),
+    ("F", "a5 - f5 - c5 - f5 -"), ("C", "g5 - e5 - c5 - . ."), ("G", "b4 d5 g5 - f5 - d5 -"), ("C", "e5 - - - c5 - . ."),
+    ("F", "a5 - f5 - a5 c6 a5 f5"), ("Em", "g5 - e5 - b4 - e5 -"), ("Dm", "d5 f5 a5 - f5 - d5 -"), ("G", "g5 - g4 - b4 - d5 -"),
+];
+
 const BOOK: [Song; SONGS] = [
-    // 題: のしのし歩く、おどけた行進
+    // タイトル: のしのし歩く、おどけた行進
     Song {
         bpm: 126.0, swing: 0.28, lead: [Tone::Reed, Tone::Flute], back: (Tone::Wood, 0.5), low: (Tone::Bass, 1.0),
         arp: "..x...x.", bass: "r-..f-..", drum: "k.s.k.sh",
-        bars: [
-            ("C", "e5 - g5 - e5 - c5 -"), ("C", "e5 g5 . g5 a5 - g5 -"), ("F", "f5 - a5 - f5 - c5 -"), ("C", "e5 - - - g4 - - ."),
-            ("C", "e5 - g5 - e5 - c5 -"), ("Am", "a4 c5 . c5 e5 - c5 -"), ("G", "d5 - b4 - g4 a4 b4 d5"), ("C", "c5 - . g4 c5 - . ."),
-            ("F", "a5 - f5 - c5 - f5 -"), ("C", "g5 - e5 - c5 - . ."), ("G", "b4 d5 g5 - f5 - d5 -"), ("C", "e5 - - - c5 - . ."),
-            ("F", "a5 - f5 - a5 c6 a5 f5"), ("Em", "g5 - e5 - b4 - e5 -"), ("Dm", "d5 f5 a5 - f5 - d5 -"), ("G", "g5 - g4 - b4 - d5 -"),
-        ],
+        bars: WOMBAT,
     },
     // 乾いた土地: 低いうなりと拍子木、木琴
     Song {
@@ -122,6 +126,12 @@ const BOOK: [Song; SONGS] = [
             ("G", "g5 - - - d5 - b4 -"), ("A", "a5 - - - e5 - c#5 -"), ("Bm", "b5 - a5 - f#5 - d5 -"), ("D", "f#5 - - - a5 - - -"),
             ("G", "b5 - - - g5 - d5 -"), ("Em", "g5 - - - e5 - b4 -"), ("F#", "f#5 - e5 - c#5 - a#4 -"), ("F#", "f#4 - a#4 - c#5 - e5 -"),
         ],
+    },
+    // 締めくくり: タイトルの旋律を、子守歌のようにゆったりと
+    Song {
+        bpm: 88.0, swing: 0.12, lead: [Tone::Bell, Tone::Flute], back: (Tone::Pluck, 0.34), low: (Tone::Bass, 0.6),
+        arp: "0.1.2.1.", bass: "r---f---", drum: "....h...",
+        bars: WOMBAT,
     },
 ];
 

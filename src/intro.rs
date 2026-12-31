@@ -1,4 +1,4 @@
-//! 題の画面で順に見せる、題、登場する動物、遊び方。
+//! タイトル画面で順に見せる、タイトル、登場する動物、遊び方。
 use crate::board::*;
 use crate::lang::l;
 use crate::play::{Fx, Game, DT};
@@ -79,7 +79,7 @@ impl Intro {
         }
     }
     pub fn step(&mut self, fx: &mut Vec<Fx>) {
-        // 題の字が打ち込まれる瞬間
+        // タイトルの字が打ち込まれる瞬間
         let hit = self.t < SLAM && self.t + DT >= SLAM;
         self.t += DT;
         let done = match (self.page(), &mut self.lesson) {
@@ -136,7 +136,7 @@ impl Intro {
         }
     }
 }
-/// 題の画面の筋書き(秒): 標識まで歩く、お尻をこすりつける、力をためる、突き飛ばして題の字が出る
+/// タイトル画面の筋書き(秒): 標識まで歩く、お尻をこすりつける、力をためる、突き飛ばしてタイトルの字が出る
 pub const RUB: f32 = 1.5;
 pub const WIND: f32 = 4.7;
 pub const SLAM: f32 = 5.3;
@@ -145,7 +145,7 @@ const BEAT: f32 = 2.1;
 /// こすりつけている強さと、上下の揺れ。
 pub fn rub(t: f32) -> (f32, f32) {
     let on = |a: f32, b: f32| ((t - a) / 0.3).clamp(0.0, 1.0) * ((b - t) / 0.2).clamp(0.0, 1.0);
-    // 題が出たあとも、倒れかけた柱でまだこすっている
+    // タイトルが出たあとも、倒れかけた柱でまだこすっている
     let k = on(RUB, WIND).max(on(SLAM + 1.4, 99.0) * 0.8);
     (k, (t * BEAT * std::f32::consts::TAU).sin() * k)
 }

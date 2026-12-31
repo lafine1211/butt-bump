@@ -1,4 +1,5 @@
 //! 遊びの進行。1 手の結果を順に動かして見せ、1 手戻す・能力を選ぶ・勝ち負けを受け持つ。
+use crate::ending;
 use crate::intro::Intro;
 use crate::board::*;
 use crate::bot;
@@ -18,6 +19,8 @@ pub enum Phase {
     /// 面を越えた
     Clear,
     Perk,
+    /// 全部の面を越えた締めくくり
+    Ending,
     Win,
     Lose,
 }
@@ -65,10 +68,14 @@ pub enum Fx {
     No,
     Pick,
     Undo,
-    /// 題の画面で、お尻をこすった
+    /// タイトル画面で、お尻をこすった
     Rub(bool),
-    /// 題の字が打ち込まれた
+    /// タイトルの字が打ち込まれた
     Slam,
+    /// 締めくくり: 歩く、親分が星になる、巣穴に入る
+    Trot(bool),
+    Twinkle,
+    Home,
     Clear,
     Win,
     Lose,
@@ -156,7 +163,7 @@ pub struct Game {
     /// 今の面を作る前の様子。1 面目にはない
     snap: Option<Board>,
     pub help: bool,
-    /// 題の画面で順に見せるもの
+    /// タイトル画面で順に見せるもの
     pub intro: Intro,
     /// デモ(自動で遊ぶ)
     pub demo: bool,
@@ -235,7 +242,7 @@ impl Game {
 
     pub fn cmd(&mut self, c: Cmd) {
         if self.demo && c != Cmd::Lang {
-            // どのキーでも、題の画面へ戻る
+            // どのキーでも、タイトル画面へ戻る
             let (best, seed) = (self.best, self.b.seed());
             let resume = self.resume.take();
             *self = Game::new(seed);
@@ -313,7 +320,7 @@ impl Game {
                 Cmd::Restart if self.sure > 0.0 => self.restart(),
                 Cmd::Restart => {
                     self.sure = 2.2;
-                    self.say(l("もう一度 R で題へ戻る(続きは残る)", "R again: back to title (run is kept)", "再按 R 返回标题(进度会保留)"));
+                    self.say(l("もう一度 R でタイトルへ戻る(続きは残る)", "R again: back to title (run is kept)", "再按 R 返回标题(进度会保留)"));
                 }
                 _ => {}
             },
@@ -337,6 +344,14 @@ impl Game {
                 }
                 _ => {}
             },
+            // 続けて押していたスペースで飛んでしまわないよう、2 回押したら飛ばす
+            Phase::Ending if c == Cmd::Space && self.sure > 0.0 => self.curtain(),
+            Phase::Ending => {
+                if c == Cmd::Space && self.t > 0.6 {
+                    self.sure = 2.2;
+                    self.say(l("もう一度スペースで飛ばす", "Space again: skip", "再按空格跳过"));
+                }
+            }
             Phase::Win | Phase::Lose => match c {
                 Cmd::Restart if self.t > 0.6 => self.restart(),
                 // 全部の面を越えたあとは、終わりなしで続く
@@ -412,7 +427,7 @@ impl Game {
         self.sync();
         self.fx.push(Fx::Start);
     }
-    /// 題へ戻る。続きの記録は残る。デモなら、そのまま次の回を始める。
+    /// タイトルへ戻る。続きの記録は残る。デモなら、そのまま次の回を始める。
     fn restart(&mut self) {
         let mut g = Game::new(self.b.seed());
         (g.best, g.demo, g.save) = (self.best, self.demo, self.save.take());
@@ -429,8 +444,12 @@ impl Game {
         self.snap.map(|s| format!("{} {}", self.base.saturating_sub(cost), s.pack()))
     }
     fn finish(&mut self, won: bool) {
-        self.go(if won { Phase::Win } else { Phase::Lose });
-        self.fx.push(if won { Fx::Win } else { Fx::Lose });
+        self.go(if won { Phase::Ending } else { Phase::Lose });
+        self.note.1 = 0.0;
+        self.sure = 0.0;
+        if !won {
+            self.fx.push(Fx::Lose);
+        }
         if won {
             // 終わりなしの面へは、結果の画面から続ける
             self.snap = None;
@@ -443,6 +462,12 @@ impl Game {
             self.best = self.score();
             self.new_best = true;
         }
+    }
+    /// 締めくくりを終えて、結果の画面へ。
+    fn curtain(&mut self) {
+        self.note.1 = 0.0;
+        self.go(Phase::Win);
+        self.fx.push(Fx::Win);
     }
     fn undo(&mut self) {
         self.skip();
@@ -538,6 +563,12 @@ impl Game {
         self.t += DT;
         if self.phase == Phase::Title {
             self.intro.step(&mut self.fx);
+        }
+        if self.phase == Phase::Ending {
+            ending::step(self.t, &mut self.fx);
+            if self.t >= ending::OVER {
+                self.curtain();
+            }
         }
         if self.demo && self.stop <= 0.0 {
             self.autoplay();
@@ -920,6 +951,54 @@ mod tests {
         }
         assert!(won > 0 && lost > 0, "勝ち {won} 負け {lost}");
     }
+    /// 最後の面を越えたところ。
+    fn cleared() -> Game {
+        let mut g = Game::new(4);
+        g.cmd(Cmd::Space);
+        (g.b.stage, g.phase, g.t) = (STAGES, Phase::Clear, 1.0);
+        (g.save, g.fx) = (None, vec![]);
+        g.cmd(Cmd::Space);
+        g
+    }
+    #[test]
+    fn the_ending_plays_through_to_the_results_and_endless() {
+        let mut g = cleared();
+        // 途中で閉じても、最高点は残り、越えた面はやり直しにならない
+        assert_eq!((g.phase, g.new_best, g.save.take()), (Phase::Ending, g.score() > 0, Some(None)));
+        assert_eq!(g.best, g.score());
+        let mut secs = 0.0;
+        while g.phase == Phase::Ending {
+            g.step();
+            secs += DT;
+        }
+        assert!((28.0..35.0).contains(&secs), "{secs} 秒");
+        assert_eq!(g.phase, Phase::Win);
+        for f in [Fx::Slam, Fx::Twinkle, Fx::Home, Fx::Win] {
+            assert_eq!(g.fx.iter().filter(|x| **x == f).count(), 1, "{f:?}");
+        }
+        (0..60).for_each(|_| g.step());
+        g.cmd(Cmd::Space);
+        while g.phase == Phase::Perk {
+            (0..30).for_each(|_| g.step());
+            g.cmd(Cmd::Space);
+        }
+        assert_eq!((g.phase, g.b.stage), (Phase::Board, STAGES + 1));
+    }
+    #[test]
+    fn the_ending_is_skipped_only_by_two_presses() {
+        let mut g = cleared();
+        g.cmd(Cmd::Space);
+        (0..60).for_each(|_| g.step());
+        g.cmd(Cmd::Act(Act::Wait));
+        g.cmd(Cmd::Space);
+        assert_eq!(g.phase, Phase::Ending);
+        // 間があけば、数え直す
+        (0..180).for_each(|_| g.step());
+        g.cmd(Cmd::Space);
+        assert_eq!(g.phase, Phase::Ending);
+        g.cmd(Cmd::Space);
+        assert_eq!(g.phase, Phase::Win);
+    }
     #[test]
     fn a_run_can_be_continued_later() {
         let mut g = Game::new(4);
@@ -939,7 +1018,7 @@ mod tests {
         }
         let line = g.save.take().flatten().unwrap();
         assert_eq!(Game::saved_stage(&line), Some(3));
-        // 題へ戻っても、続きは残る。デモを見たあとも残る
+        // タイトルへ戻っても、続きは残る。デモを見たあとも残る
         let mut t = Game::new(7);
         t.resume = Some(line.clone());
         t.cmd(Cmd::Act(Act::Dig));

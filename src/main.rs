@@ -11,6 +11,7 @@ mod host;
 #[cfg(not(target_os = "linux"))]
 #[path = "desktop.rs"]
 mod host;
+mod ending;
 mod intro;
 mod lang;
 mod math;
@@ -34,6 +35,7 @@ fn main() {
     let scene = scene::Scene::new(text);
     match std::env::args().nth(1).as_deref() {
         Some("--shots") => shots(scene, &std::env::args().nth(2).unwrap_or("target/shots".into())),
+        Some("--ending") => ending(scene, &std::env::args().nth(2).unwrap_or("target/ending".into())),
         Some("--bench") => bench(scene),
         Some("--songs") => songs(&std::env::args().nth(2).unwrap_or("target/songs".into())),
         _ => host::play(scene),
@@ -152,7 +154,7 @@ fn shots(mut scene: scene::Scene, dir: &str) {
             }
         });
     }
-    // 題の画面のひと回り
+    // タイトル画面のひと回り
     for i in 0..3 {
         lang::set(i);
         let mut g = Game::new(5);
@@ -238,6 +240,26 @@ fn shots(mut scene: scene::Scene, dir: &str) {
     }
 }
 
+/// 締めくくりを、半秒ごとに画像へ書き出す。言葉は 1 コマずつ替える。
+fn ending(mut scene: scene::Scene, dir: &str) {
+    std::fs::create_dir_all(dir).unwrap();
+    let mut g = Game::new(5);
+    g.phase = Phase::Ending;
+    g.t = 0.0;
+    let mut f = 0;
+    while g.phase == Phase::Ending {
+        g.step();
+        let ev = std::mem::take(&mut g.fx);
+        scene.update(&g, &ev);
+        if f % 30 == 15 {
+            lang::set(f / 30 % 3);
+            scene.draw(&g);
+            write_png(&scene, &format!("{dir}/{:04}.png", f * 100 / 60));
+        }
+        f += 1;
+    }
+}
+
 /// 曲を wav に書き出す。
 fn songs(dir: &str) {
     std::fs::create_dir_all(dir).unwrap();
@@ -275,7 +297,17 @@ fn bench(mut scene: scene::Scene) {
         }
     }
     auto(5, 1500, |g, ev| draw(g, ev, &mut board));
-    for (name, mut all) in [("題", title), ("盤", board)] {
+    let mut last = vec![];
+    let mut g = Game::new(5);
+    g.phase = Phase::Ending;
+    while g.phase == Phase::Ending {
+        g.step();
+        let ev = std::mem::take(&mut g.fx);
+        if (g.t / DT).round() as i32 % 3 == 0 {
+            draw(&g, &ev, &mut last);
+        }
+    }
+    for (name, mut all) in [("タイトル", title), ("盤", board), ("締めくくり", last)] {
         let first = all.remove(0).0;
         let n = all.len();
         let (sum, tris) = all.iter().fold((0.0, 0), |(s, t), a| (s + a.0, t.max(a.1)));

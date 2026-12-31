@@ -9,6 +9,8 @@ use crate::render::*;
 use crate::text::Text;
 use std::f32::consts::{PI, TAU};
 
+mod ending;
+
 const WHITE: V3 = v(1.0, 1.0, 1.0);
 const YELLOW: V3 = v(1.0, 0.86, 0.2);
 const ORANGE: V3 = v(1.0, 0.55, 0.2);
@@ -41,7 +43,7 @@ pub struct Scene {
     eye: V3,
     look: V3,
     clock: f32,
-    /// 題の字。言葉ごとに、前半と後半の 2 枚
+    /// タイトルの字。言葉ごとに、前半と後半の 2 枚
     logo: [[Image; 2]; 3],
     rng: Rng,
     shake: f32,
@@ -202,10 +204,13 @@ impl Scene {
                 }
                 Fx::Spawn(c) => self.puff(spot(c), 12, 1.6, 0.13, VIOLET, 2.0),
                 Fx::Clear | Fx::Win | Fx::Lose => self.word.2 = 9.0,
-                Fx::Yelp(_) | Fx::Thrust | Fx::Miss | Fx::Swoop | Fx::No | Fx::Pick | Fx::Undo => {}
+                Fx::Yelp(_) | Fx::Thrust | Fx::Miss | Fx::Swoop | Fx::No | Fx::Pick | Fx::Undo | Fx::Trot(_) | Fx::Twinkle | Fx::Home => {}
                 // 柱にこすれて、毛とほこりが舞う
                 Fx::Rub(_) => self.puff(v(0.78, 0.5, -0.1), 5, 0.9, 0.05, v(0.72, 0.62, 0.50), 1.5),
-                Fx::Slam => self.puff(v(0.85, 0.5, -0.1), 26, 3.6, 0.10, YELLOW, 5.0),
+                Fx::Slam => {
+                    self.puff(v(0.85, 0.5, -0.1), 26, 3.6, 0.10, YELLOW, 5.0);
+                    self.shake = 1.0;
+                }
             }
         }
         self.clock += DT;
@@ -269,13 +274,17 @@ impl Scene {
     }
 
     fn sky(&mut self) {
+        self.heaven(v(0.025, 0.035, 0.13), 1.0, None);
+    }
+    /// 空。上の色、星と月の明るさ、朝日の高さ。
+    fn heaven(&mut self, top: V3, night: f32, sun: Option<f32>) {
         let r = &mut self.r;
         // 地平線の位置に合わせて、空の色を変える
         let dir = (self.look - self.eye).unit();
         let hz = r.project(self.eye + v(dir.x, 0.0, dir.z).unit() * 100.0).map_or(-40.0, |p| p.1);
         for y in 0..H {
             let t = ((hz - y as f32) / 110.0).clamp(0.0, 1.0);
-            let c = r.fog.lerp(v(0.025, 0.035, 0.13), t.powf(0.7));
+            let c = r.fog.lerp(top, t.powf(0.7));
             r.px[y * W..(y + 1) * W].fill(c);
         }
         for i in 0..70 {
@@ -283,17 +292,26 @@ impl Scene {
             let e = 0.08 + hash(i, 2) * 0.9;
             if let Some((x, y, _)) = r.project(self.eye + v(a.sin() * e.cos(), e.sin(), a.cos() * e.cos()) * 50.0) {
                 let k = 0.35 + 0.4 * hash(i, 3) + 0.25 * (self.clock * 2.0 + i as f32).sin();
-                r.put(x as i32, y as i32, WHITE, k);
+                r.put(x as i32, y as i32, WHITE, k * night);
             }
         }
+        if let Some((x, y, _)) = sun.and_then(|h| r.project(self.eye + v(0.10, h, 1.0) * 50.0)) {
+            for (w, a) in [(74.0, 0.10), (50.0, 0.14), (34.0, 0.22)] {
+                r.ring(x, y, w / 4.0, w / 2.0, v(1.0, 0.88, 0.55), a);
+            }
+            r.ring(x, y, 5.0, 11.0, v(1.0, 0.96, 0.78), 1.0);
+        }
+        if night <= 0.0 {
+            return;
+        }
         if let Some((x, y, _)) = r.project(self.eye + v(-0.42, 0.33, 1.0) * 50.0) {
-            r.ring(x, y, 7.0, 15.0, v(0.98, 0.95, 0.80), 1.0);
-            r.ring(x, y, 17.0, 5.0, v(0.6, 0.65, 0.7), 0.13);
+            r.ring(x, y, 7.0, 15.0, v(0.98, 0.95, 0.80), night);
+            r.ring(x, y, 17.0, 5.0, v(0.6, 0.65, 0.7), 0.13 * night);
         }
     }
 
 
-    /// 題の画面の「スペースで」が見えている間
+    /// タイトル画面の「スペースで」が見えている間
     pub fn blink(&self) -> bool {
         self.clock % 1.0 < 0.65
     }
@@ -379,7 +397,7 @@ impl Scene {
     }
     fn logo(&mut self, g: &Game) {
         let t = g.intro.t;
-        // 始めは横から寄って見せ、題の字が出ると、引いて下へずらす
+        // 始めは横から寄って見せ、タイトルの字が出ると、引いて下へずらす
         let back = smooth((t - SLAM + 0.1) / 0.35);
         (self.eye, self.look) = (v(0.25, 1.15, -3.0 - back * 0.9), v(0.25, 0.80 + back * 0.36, 0.0));
         self.r.begin(&Camera { eye: self.eye, look: self.look, fov: 0.92, roll: 0.0 });
@@ -870,17 +888,23 @@ impl Scene {
         if g.phase == Phase::Title {
             self.title(g);
         } else {
-            self.board(g);
-            self.sunlight(g);
-            self.panel(g);
+            if g.phase == Phase::Ending {
+                self.ending(g);
+            } else {
+                self.board(g);
+                self.sunlight(g);
+                self.panel(g);
+            }
             match g.phase {
                 Phase::Board => self.bottom(g),
                 Phase::Clear => self.clear(g),
                 Phase::Perk => self.cards(g),
                 Phase::Win | Phase::Lose => self.result(g),
-                Phase::Title => {}
+                Phase::Title | Phase::Ending => {}
             }
-            self.shout();
+            if g.phase != Phase::Ending {
+                self.shout();
+            }
             if g.demo && !matches!(g.phase, Phase::Win | Phase::Lose) {
                 let c = if self.clock % 1.2 < 0.8 { YELLOW } else { PALE };
                 self.text.draw(&mut self.r, 4.0, 1.0, 0.0, l("デモ ・ 何か押すと終わる", "DEMO · any key: exit", "演示 · 按任意键结束"), 9.5, c);
@@ -1070,7 +1094,7 @@ impl Scene {
         };
         t.fit(r, 117.0, 86.0, 0.5, &s, 11.5, 192.0, c);
         if g.t > 0.5 {
-            t.draw(r, 117.0, 108.0, 0.5, if b.stage == STAGES { l("スペースで結果へ", "Space: results", "按空格看结果") } else { l("スペースで次へ", "Space: next", "按空格继续") }, 13.0, YELLOW);
+            t.draw(r, 117.0, 108.0, 0.5, if b.stage == STAGES { l("スペースで朝へ", "Space: greet the dawn", "按空格迎接天亮") } else { l("スペースで次へ", "Space: next", "按空格继续") }, 13.0, YELLOW);
         }
     }
     fn cards(&mut self, g: &Game) {
@@ -1110,12 +1134,12 @@ impl Scene {
         t.draw(r, 117.0, 74.0, 0.5, &best, 11.5, if g.new_best { YELLOW } else { PALE });
         if won {
             t.draw(r, 117.0, 98.0, 0.5, l("スペース  終わりなしの奥へ", "Space  Go on, endless", "空格  继续无尽关卡"), 12.5, YELLOW);
-            t.draw(r, 117.0, 118.0, 0.5, l("R  題へ戻る", "R  Back to title", "R  返回标题"), 12.0, WHITE);
+            t.draw(r, 117.0, 118.0, 0.5, l("R  タイトルへ戻る", "R  Back to title", "R  返回标题"), 12.0, WHITE);
         } else {
             let c = if g.undos > 0 { GREEN } else { v(0.5, 0.5, 0.55) };
             t.draw(r, 117.0, 92.0, 0.5, &fill(l("U  1 手もどす(あと {})", "U  Undo ({} left)", "U  撤销一步(剩 {})"), &[&g.undos]), 12.0, c);
             t.fit(r, 117.0, 109.0, 0.5, &fill(l("スペース  配置を変えてもう一回(-{} 点)", "Space  Retry, new layout (-{} pts)", "空格  换个布局再试(-{} 分)"), &[&RETRY]), 12.0, 186.0, WHITE);
-            t.draw(r, 117.0, 126.0, 0.5, l("R  題へ戻る", "R  Back to title", "R  返回标题"), 12.0, WHITE);
+            t.draw(r, 117.0, 126.0, 0.5, l("R  タイトルへ戻る", "R  Back to title", "R  返回标题"), 12.0, WHITE);
         }
     }
     fn help(&mut self) {
@@ -1131,7 +1155,7 @@ impl Scene {
             (l("U", "U", "U"), l("1 手もどす(1 面に 3 回から)", "Undo 1 move (3 or more per stage)", "撤销 1 步(每关至少 3 次)")),
             (l("お尻", "Butt", "屁股"), l("青い線の側はかまれても平気。前と横は痛い", "Blue side is bite-proof. Front and sides hurt", "蓝线一侧不怕咬，前面和侧面会受伤")),
             (l("倒す", "KO", "打倒"), l("川や穴に落とす、岩や敵にぶつける", "Knock foes into water, holes, rocks, each other", "撞进河或洞，或撞上岩石和其他敌人")),
-            (l("R・M・L・Q", "R M L Q", "R M L Q"), l("題へ戻る ・ 音 ・ 言葉 ・ 終了", "Title · Sound · Language · Quit", "返回标题 · 声音 · 语言 · 退出")),
+            (l("R・M・L・Q", "R M L Q", "R M L Q"), l("タイトルへ戻る ・ 音 ・ 言葉 ・ 終了", "Title · Sound · Language · Quit", "返回标题 · 声音 · 语言 · 退出")),
         ]
         .iter()
         .enumerate()
