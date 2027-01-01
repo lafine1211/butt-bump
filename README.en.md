@@ -14,6 +14,7 @@ Foes move one turn each time you do. Arrows always show their next move, so no q
 - Put a cube on every mark to open the exit. Eating 2 grass makes 1 cube.
 - A red arrow means that foe will bite next turn. Dodge it, take it on your butt, or block it with a cube.
 - Beat foes by knocking them into water, holes, rocks or each other.
+- Beating two foes in one turn gives 60 extra points and delays the next foe by 2 turns. Three or more give 150 points and also bring back one heart.
 - After dawn, the bright sunlight costs a heart every turn.
 
 | Key | Action |

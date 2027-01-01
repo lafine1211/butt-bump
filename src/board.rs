@@ -8,7 +8,7 @@ pub const CELLS: usize = N * N;
 pub const DIRS: [(i32, i32); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)];
 pub const MAX_DOGS: usize = 12;
 /// これだけ敵がいる間は、次の敵は来ない
-const CROWD: usize = 6;
+const CROWD: usize = 7;
 /// ここまで越えると、ひとまずの終わり。その先は、終わりなしで続く
 pub const STAGES: u8 = 30;
 /// 1 つの土地の面の数。最後の面に親分がいる
@@ -24,6 +24,9 @@ pub const BELLY: u8 = 6;
 pub const CARRY: u8 = 2;
 /// ドンで突進できるマス数
 pub const DASH: usize = 2;
+/// 1 手で 2 匹以上倒すと、次の敵がこれだけ遅れる。3 匹以上なら、ハートも 1 つ戻る
+pub const STALL: u8 = 2;
+pub const HEAL: u8 = 3;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tile {
@@ -143,6 +146,8 @@ pub enum Step {
     Rise(u8),
     Dawn,
     Spawn(u8),
+    /// 1 手でまとめて倒した数と、ハートが戻ったか
+    Combo(u8, bool),
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Bitten {
@@ -185,6 +190,8 @@ pub struct Board {
     pub eaten: u8,
     pub belly: u8,
     pub kos: u16,
+    /// この面で、まとめて倒して得た得点
+    pub bonus: u16,
     pub turn: u16,
     pub stage: u8,
     /// 次に現れる敵: 残りの手数、場所、種類
@@ -213,7 +220,7 @@ impl Board {
     pub fn new(seed: u32) -> Board {
         let dog = Dog { id: 0, kind: Kind::Fox, hp: 0, at: 0, stun: 0, plan: Plan::None, up: false };
         let mut b = Board {
-            tiles: [Ground; CELLS], all_marks: [0; MOST], need: 2, dogs: [dog; MAX_DOGS], n: 0, at: 0, face: 0, hp: 3, max_hp: 3, perks: [0; KINDS], eaten: 0, belly: 0, kos: 0,
+            tiles: [Ground; CELLS], all_marks: [0; MOST], need: 2, dogs: [dog; MAX_DOGS], n: 0, at: 0, face: 0, hp: 3, max_hp: 3, perks: [0; KINDS], eaten: 0, belly: 0, kos: 0, bonus: 0,
             turn: 0, stage: 0, next: (9, 0, Kind::Fox), end: End::Playing, ids: 0, rng: seed.wrapping_mul(2654435761) | 1,
         };
         for _ in 0..5 {
@@ -223,17 +230,16 @@ impl Board {
         b
     }
     /// 夜明けまでの手数。過ぎると、まぶしくて毎手がんばりが減る。
-    /// 敵が現れる間隔(10・6・5 手)の倍数を避けて、朝と敵の登場が重ならないようにしてある。
     pub fn dawn(&self) -> u16 {
-        let n = if self.stage == 1 { 31 } else { LONG + 3 * ((self.stage - 1) / LAND).saturating_sub(2) as u16 } + 4 * self.has(Perk::Night) as u16;
-        n + n.is_multiple_of(self.pace() as u16) as u16
+        (if self.stage == 1 { 31 } else { LONG }) + 4 * self.has(Perk::Night) as u16
     }
     /// 次の敵が来るまでの手数。
     fn pace(&self) -> u8 {
         match self.stage {
             1 => 10, // 最初の面は、覚える時間をとる
             2 | 3 => 6,
-            _ => 5,
+            4..=10 => 5,
+            _ => 4,
         }
     }
     /// 敵の始めの体力。奥の土地ほど、親分もディンゴも手ごわい。
@@ -289,8 +295,8 @@ impl Board {
     }
     pub fn next_stage(&mut self) {
         self.stage = self.stage.saturating_add(1);
-        self.need = if self.stage > LAND * 2 { 3 } else { 2 };
-        (self.eaten, self.turn, self.end) = (0, 0, End::Playing);
+        self.need = if self.stage > LAND { 3 } else { 2 };
+        (self.eaten, self.turn, self.bonus, self.end) = (0, 0, 0, End::Playing);
         self.belly = self.belly.min(CARRY + 2 * self.has(Perk::Lunch));
         loop {
             self.tiles = [Ground; CELLS];
@@ -355,10 +361,12 @@ impl Board {
             (_, 3) => vec![Dingo, Dingo, Fox, Eagle],
             _ => vec![Boss, Dingo, Fox],
         };
-        pack.extend([Fox, Dingo, Eagle, Boss].into_iter().take(far.saturating_sub(1) / 2));
+        // 土地を 1 つ進むごとに、1 匹ずつ増える
+        pack.extend([Fox, Eagle, Dingo, Fox, Dingo].into_iter().take(far));
         let d = self.chase();
         for k in &pack {
-            loop {
+            // 置ける所がなければ、その敵は出さない
+            for _ in 0..2000 {
                 let c = rnd(&mut self.rng, CELLS) as u8;
                 if self.free(c) && dist(c, self.at) >= 4 && (*k == Eagle || d[c as usize] < 99) {
                     self.add(*k, c);
@@ -428,6 +436,21 @@ impl Board {
             }
         };
         self.next = (wait, edge, kind);
+        self.dodge();
+    }
+    /// 朝になる手と、敵の登場が重ならないようにする。
+    fn dodge(&mut self) {
+        if self.turn + self.next.0 as u16 == self.dawn() {
+            self.next.0 += 1;
+        }
+    }
+    /// 1 手でまとめて倒したごほうび。
+    pub fn prize(n: u16) -> u16 {
+        match n {
+            0 | 1 => 0,
+            2 => 60,
+            _ => 150,
+        }
     }
     /// 地面にいる敵。
     pub fn dog_at(&self, c: u8) -> Option<usize> {
@@ -548,6 +571,7 @@ impl Board {
         log.0.unwrap_or_default()
     }
     fn act(&mut self, a: Act, log: &mut Log) {
+        let kos = self.kos;
         match a {
             Act::Go(d) => {
                 self.face = d;
@@ -615,6 +639,14 @@ impl Board {
         log.put(Step::Enemies);
         self.enemies(log);
         self.sweep(log);
+        let many = self.kos - kos;
+        if many >= 2 && self.hp > 0 {
+            let heal = many >= HEAL as u16 && self.hp < self.max_hp;
+            self.hp += heal as u8;
+            self.bonus += Board::prize(many);
+            self.next.0 = self.next.0.saturating_add(STALL);
+            log.put(Step::Combo(many as u8, heal));
+        }
         if self.turn >= self.dawn() {
             log.put(Step::Dawn);
             self.hp = self.hp.saturating_sub(1);
@@ -634,6 +666,7 @@ impl Board {
             }
             self.call();
         }
+        self.dodge();
         self.think();
     }
 
@@ -929,7 +962,7 @@ mod tests {
                 let was = b;
                 let steps = b.show(ok[rnd(&mut r, ok.len())]);
                 let plan = |id: u8| was.dogs[..was.n].iter().find(|d| d.id == id).unwrap().plan;
-                let mut lost = 0;
+                let (mut lost, mut heal) = (0, 0);
                 for s in steps {
                     match s {
                         Step::Bite(id, d, Bitten::Face) => {
@@ -944,11 +977,15 @@ mod tests {
                             assert!(was.turn >= was.dawn());
                             (lost, dawns) = (lost + 1, dawns + 1);
                         }
+                        Step::Combo(n, true) => {
+                            assert!(n >= HEAL && was.hp - lost.min(was.hp) < was.max_hp && heal == 0);
+                            heal = 1;
+                        }
                         Step::Spawn(_) if was.turn + 1 == was.dawn() => late += 1,
                         _ => {}
                     }
                 }
-                assert_eq!(was.hp.saturating_sub(b.hp), lost.min(was.hp), "理由のない痛手 {seed}");
+                assert_eq!(b.hp, (was.hp + heal).saturating_sub(lost), "理由のない痛手 {seed}");
             }
         }
         println!("前と横 {bites} ワシ {swoops} 朝 {dawns} / 朝になる手に現れた敵 {late}");
@@ -1032,6 +1069,39 @@ mod tests {
         (b.dogs[0].kind, b.dogs[0].hp) = (Kind::Boss, 3);
         b.play(Act::Butt);
         assert_eq!((b.n, b.dogs[0].hp), (1, 2));
+    }
+    #[test]
+    fn beating_two_or_three_at_once_is_rewarded() {
+        // 玉突きで、前の敵が岩に当たって 2 匹とも倒れる
+        let mut b = map([E, "...@...", "...f...", "...f...", "...#...", E, "+.....+"]);
+        (b.hp, b.next) = (2, (5, 0, Kind::Fox));
+        b.play(Act::Butt);
+        assert_eq!((b.n, b.kos, b.bonus, b.hp, b.next.0), (0, 2, 60, 2, 4 + STALL));
+        // 飛び出した巣穴のまわりの 3 匹を、川へ落とす
+        let mut b = map([".~.....", ".f.....", "fof~...", "~......", "..@....", "..o....", "+.....+"]);
+        b.tiles[2 * 7 + 3] = Water;
+        b.tiles[3 * 7] = Ground;
+        (b.hp, b.next) = (2, (5, 0, Kind::Fox));
+        b.play(Act::Go(2));
+        assert_eq!((b.kos, b.bonus, b.hp, b.next.0), (3, 150, 3, 4 + STALL), "{:?}", &b.dogs[..b.n]);
+        // 1 匹ずつなら、ごほうびはない
+        let mut b = map([E, "...@...", "...f...", "...#...", E, E, "+.....+"]);
+        b.play(Act::Butt);
+        assert_eq!((b.kos, b.bonus), (1, 0));
+        assert_eq!((Board::prize(1), Board::prize(2), Board::prize(3), Board::prize(5)), (0, 60, 150, 150));
+    }
+    #[test]
+    fn deeper_lands_bring_more_foes_and_never_a_longer_night() {
+        let mut b = Board::new(3);
+        let mut seen = vec![];
+        for _ in 0..STAGES {
+            seen.push((b.n, b.need, b.pace(), b.dawn()));
+            b.next_stage();
+        }
+        for (i, w) in seen.windows(LAND as usize + 1).enumerate().skip(1) {
+            let (a, z) = (w[0], w[LAND as usize]);
+            assert!(z.0 > a.0 && z.1 >= a.1 && z.2 <= a.2 && z.3 <= a.3, "{} 面目と 5 つ先 {a:?} {z:?}", i + 1);
+        }
     }
     #[test]
     fn random_play_keeps_the_board_sound() {

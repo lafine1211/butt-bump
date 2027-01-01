@@ -299,6 +299,12 @@ impl Audio {
             Fx::Soon(n) => p(1, if n == 0 { 0.6 } else { 0.8 }, 0.6),
             Fx::Open => p(1, 1.0, 0.8),
             Fx::Spawn(_) => p(4, 1.0, 0.9),
+            Fx::Combo(heal) => {
+                p(16, 1.25, 0.9);
+                if heal {
+                    p(1, 1.5, 0.7);
+                }
+            }
             Fx::No => p(15, 1.0, 1.0),
             Fx::Pick => p(16, 0.8, 0.9),
             Fx::Undo => p(17, 1.0, 0.7),

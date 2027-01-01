@@ -65,6 +65,8 @@ pub enum Fx {
     Soon(u16),
     Open,
     Spawn(u8),
+    /// まとめて倒したごほうび。ハートが戻ったか
+    Combo(bool),
     No,
     Pick,
     Undo,
@@ -220,7 +222,9 @@ impl Game {
         g
     }
     pub fn score(&self) -> u32 {
-        self.base + self.b.eaten as u32 * 10 + self.b.kos as u32 * 30
+        // 面を越えたあとは、この面のぶんは base に入っている
+        let now = if self.b.end == End::Out { 0 } else { self.b.eaten as u32 * 10 + self.b.bonus as u32 };
+        self.base + now + self.b.kos as u32 * 30
     }
     pub fn busy(&self) -> bool {
         !self.cues.is_empty()
@@ -828,6 +832,15 @@ impl Game {
                 self.fx.push(Fx::Dawn);
             }
             Step::Spawn(c) => self.fx.push(Fx::Spawn(c)),
+            Step::Combo(n, heal) => {
+                self.hp += heal as u8;
+                self.fx.push(Fx::Combo(heal));
+                self.say(match (n, heal) {
+                    (_, true) => l("+150 点 ・ ハート +1 ・ 次の敵が 2 手おくれる", "+150 pts · +1 heart · next foe 2 turns later", "+150 分 · 红心 +1 · 下一个敌人推迟 2 步"),
+                    (HEAL.., _) => l("+150 点 ・ 次の敵が 2 手おくれる", "+150 pts · next foe 2 turns later", "+150 分 · 下一个敌人推迟 2 步"),
+                    _ => l("+60 点 ・ 次の敵が 2 手おくれる", "+60 pts · next foe 2 turns later", "+60 分 · 下一个敌人推迟 2 步"),
+                });
+            }
             _ => {}
         }
     }
@@ -837,7 +850,7 @@ impl Game {
         match self.b.end {
             End::Out => {
                 self.queued = None;
-                self.base += (self.b.dawn().saturating_sub(self.b.turn)) as u32 * 5 + self.b.eaten as u32 * 10 + if self.b.feast() { 100 } else { 0 };
+                self.base += (self.b.dawn().saturating_sub(self.b.turn)) as u32 * 5 + self.b.eaten as u32 * 10 + self.b.bonus as u32 + if self.b.feast() { 100 } else { 0 };
                 self.go(Phase::Clear);
                 self.fx.push(Fx::Clear);
             }
@@ -914,7 +927,7 @@ mod tests {
     }
     #[test]
     fn whole_runs_reach_the_end_and_the_picture_matches_the_board() {
-        let (mut won, mut lost) = (0, 0);
+        let (mut won, mut lost, mut healed) = (0, 0, 0);
         for seed in 1..=6 {
             let mut g = Game::new(seed);
             g.cmd(Cmd::Space);
@@ -922,7 +935,7 @@ mod tests {
                 match g.phase {
                     Phase::Board => {
                         let a = choose(&g.b, &PLAIN).0;
-                        let hp = g.hp;
+                        let (hp, kos) = (g.hp, g.b.kos);
                         g.cmd(Cmd::Act(a));
                         // 動きの最後の 1 コマ前まで見て、盤と同じ結果になるか
                         let mut seen = (g.hp, g.actors.len());
@@ -936,8 +949,10 @@ mod tests {
                             }
                         }
                         assert!(!g.busy());
-                        assert!(g.b.hp <= hp, "面の途中では増えない");
-                        assert!(seen.0 >= g.b.hp && g.tiles == g.b.tiles && g.actors.len() == g.b.n);
+                        let heal = (g.b.kos - kos >= HEAL as u16) as u8;
+                        healed += (g.b.hp > hp) as i32;
+                        assert!(g.b.hp <= hp + heal, "3 匹以上まとめて倒したときだけ、1 つ増える");
+                        assert!(seen.0 + heal >= g.b.hp && g.tiles == g.b.tiles && g.actors.len() == g.b.n);
                     }
                     Phase::Win => break,
                     Phase::Lose => {
@@ -954,7 +969,7 @@ mod tests {
             }
             won += (g.phase == Phase::Win) as i32;
         }
-        assert!(won > 0 && lost > 0, "勝ち {won} 負け {lost}");
+        assert!(won > 0 && lost > 0 && healed > 0, "勝ち {won} 負け {lost} 回復 {healed}");
     }
     #[test]
     fn the_story_leads_to_the_title_and_not_straight_into_a_game() {

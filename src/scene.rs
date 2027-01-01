@@ -106,8 +106,8 @@ fn perk_text(p: Perk) -> (&'static str, [&'static str; 2]) {
 fn land_text(n: usize) -> (&'static str, &'static str) {
     match n {
         0 => (l("乾いた土地", "Dry Land", "干旱之地"), ""),
-        1 => (l("川の土地", "River Land", "河流之地"), l("川が多い。敵を落としやすい", "Lots of water. Knock foes in!", "河很多，容易把敌人撞下水")),
-        2 => (l("岩山", "Rocky Hills", "岩石山"), l("ここから印は 3 つ。岩にぶつけよう", "3 marks from here. Use the rocks!", "从这里起有 3 个标记，把敌人撞向岩石")),
+        1 => (l("川の土地", "River Land", "河流之地"), l("ここから印は 3 つ。敵は川へ落とそう", "3 marks from here. Knock foes into water!", "从这里起有 3 个标记，把敌人撞下河")),
+        2 => (l("岩山", "Rocky Hills", "岩石山"), l("敵が増える。岩にぶつけて、まとめて倒そう", "More foes. Use the rocks, take out two at once!", "敌人变多，用岩石一次打倒几只")),
         3 => (l("雪の高原", "Snowfield", "雪原"), l("雪ですべって、敵が 1 マス遠くへ飛ぶ", "Slippery snow: foes fly 1 tile farther", "雪地很滑，敌人会多飞 1 格")),
         4 => (l("焼けた森", "Burnt Forest", "烧焦的森林"), l("草が少なめ。フンはむだなく使おう", "Less grass. Don't waste your cubes", "草比较少，省着用便便")),
         _ => (l("月夜の荒れ地", "Moonlit Wilds", "月夜荒野"), l("最後の土地。奥で、親分が待っている", "The last land. The boss awaits", "最后的土地，老大在深处等着")),
@@ -213,6 +213,7 @@ impl Scene {
                     self.puff(spot(g.b.tiles.iter().position(|t| *t == Tile::Exit).unwrap_or(3) as u8) + up, 30, 3.0, 0.10, YELLOW, 3.0);
                     self.cry(Cry::Open);
                 }
+                Fx::Combo(heal) => self.puff(g.me + up, 20, 2.6, 0.10, if heal { RED } else { YELLOW }, 3.0),
                 Fx::Spawn(c) => self.puff(spot(c), 12, 1.6, 0.13, VIOLET, 2.0),
                 Fx::Clear | Fx::Win | Fx::Lose => (self.word.2, self.cry.1) = (9.0, 9.0),
                 Fx::Yelp(_) | Fx::Thrust | Fx::Miss | Fx::Swoop | Fx::No | Fx::Pick | Fx::Undo | Fx::Trot(_) | Fx::Twinkle | Fx::Home => {}
@@ -1062,6 +1063,8 @@ impl Scene {
             (land_text(b.land()).1, YELLOW)
         } else if b.turn == 0 && b.dogs[..b.n].iter().any(|d| d.kind == Kind::Boss) {
             (l("冠の親分は重い。川か穴に落とすのが早い", "The crowned boss is heavy. Use water or holes", "戴冠的老大很重，撞进河或洞最快"), YELLOW)
+        } else if g.aim.as_ref().is_some_and(|a| a.ko.len() >= 2) {
+            (l("スペースで、まとめて倒せる！ ごほうびつき", "Space: knock out several at once for a bonus!", "按空格能一次打倒几只，有奖励！"), YELLOW)
         } else if b.stage > 2 {
             (l("スペース ドン ・ A フン ・ D 巣穴 ・ W 待つ ・ H 説明", "Space bump · A cube · D dig · W wait · H help", "空格 撞 · A 便便 · D 洞穴 · W 等待 · H 说明"), PALE)
         } else if foe && g.aim.as_ref().is_some_and(|a| !a.ko.is_empty()) {
@@ -1170,7 +1173,7 @@ impl Scene {
             (l("W", "W", "W"), l("1 手待つ。朝になると、毎手ハートが減る", "Wait. After dawn, sunlight hurts every turn", "等待 1 步。天亮后每步都掉红心")),
             (l("U", "U", "U"), l("1 手もどす(1 面に 3 回から)", "Undo 1 move (3 or more per stage)", "撤销 1 步(每关至少 3 次)")),
             (l("お尻", "Butt", "屁股"), l("青い線の側はかまれても平気。前と横は痛い", "Blue side is bite-proof. Front and sides hurt", "蓝线一侧不怕咬，前面和侧面会受伤")),
-            (l("倒す", "KO", "打倒"), l("川や穴に落とす、岩や敵にぶつける", "Knock foes into water, holes, rocks, each other", "撞进河或洞，或撞上岩石和其他敌人")),
+            (l("倒す", "KO", "打倒"), l("川や穴、岩や敵にぶつける。2 匹一度でごほうび", "Use water, holes, rocks, foes. 2 at once: bonus", "撞进河、洞或撞岩石、敌人。一次 2 只有奖励")),
             (l("R・M・L・Q", "R M L Q", "R M L Q"), l("タイトルへ戻る ・ 音 ・ 言葉 ・ 終了", "Title · Sound · Language · Quit", "返回标题 · 声音 · 语言 · 退出")),
         ]
         .iter()

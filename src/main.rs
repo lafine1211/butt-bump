@@ -103,8 +103,7 @@ fn write_png(scene: &scene::Scene, path: &str) {
 }
 
 /// 自動で遊ばせる。1 コマごとに `each` を呼ぶ。
-fn auto(seed: u32, frames: usize, mut each: impl FnMut(&Game, &[Fx])) {
-    let mut g = Game::new(seed);
+fn auto(mut g: Game, frames: usize, mut each: impl FnMut(&Game, &[Fx])) {
     for _ in 0..frames {
         let wait = match g.phase {
             Phase::Title => 1.0,
@@ -139,7 +138,7 @@ fn shots(mut scene: scene::Scene, dir: &str) {
         // 言葉ごとに別の回を遊ばせ、同じ場面も撮り直す
         lang::set(i);
         seen.clear();
-        auto(seed, 6000, |g, ev| {
+        auto(Game::new(seed), 6000, |g, ev| {
             scene.update(g, ev);
             let idle = !g.busy() && g.phase == Phase::Board;
             let mut keys: Vec<String> = ev.iter().map(|e| format!("{e:?}").split('(').next().unwrap().to_string()).collect();
@@ -219,6 +218,28 @@ fn shots(mut scene: scene::Scene, dir: &str) {
         }
         scene.draw(&d);
         write_png(&scene, &format!("{dir}/zz_demo{i}.png"));
+        // まとめて倒せる場面と、3 匹倒したところ
+        const E: &str = ".......";
+        let mut b = board::map([".~.....", ".f.....", "fof~...", "~......", "..@....", "..o....", "+.....+"]);
+        (b.stage, b.hp, b.need) = (12, 2, 2);
+        let mut c = Game::lesson(b);
+        c.cmd(Cmd::Act(Act::Go(2)));
+        for _ in 0..60 {
+            c.step();
+            let ev = std::mem::take(&mut c.fx);
+            scene.update(&c, &ev);
+        }
+        scene.draw(&c);
+        write_png(&scene, &format!("{dir}/zz_combo{i}.png"));
+        let mut b = board::map([E, "...@...", "...f...", "...f...", "...#...", E, "+.....+"]);
+        b.stage = 12;
+        let mut c = Game::lesson(b);
+        for _ in 0..20 {
+            c.step();
+            scene.update(&c, &[]);
+        }
+        scene.draw(&c);
+        write_png(&scene, &format!("{dir}/zz_double{i}.png"));
         // 朝の場面
         g.b.turn = g.b.dawn();
         scene.update(&g, &[Fx::Dawn]);
@@ -318,7 +339,19 @@ fn bench(mut scene: scene::Scene) {
             draw(&g, &ev, if g.intro.page() == intro::Page::Story { &mut tale } else { &mut title });
         }
     }
-    auto(5, 1500, |g, ev| draw(g, ev, &mut board));
+    auto(Game::new(5), 1500, |g, ev| draw(g, ev, &mut board));
+    // 敵がいちばん多い、最後の土地
+    let mut deep = vec![];
+    for seed in 1..=3 {
+        let mut b = board::Board::new(seed);
+        while b.stage + 1 < STAGES {
+            b.next_stage();
+        }
+        let mut g = Game::new(seed);
+        g.resume = Some(format!("0 {}", b.pack()));
+        g.cmd(Cmd::Space);
+        auto(g, 400, |g, ev| draw(g, ev, &mut deep));
+    }
     let mut last = vec![];
     let mut g = Game::new(5);
     g.phase = Phase::Ending;
@@ -329,7 +362,7 @@ fn bench(mut scene: scene::Scene) {
             draw(&g, &ev, &mut last);
         }
     }
-    for (name, mut all) in [("物語", tale), ("タイトル", title), ("盤", board), ("締めくくり", last)] {
+    for (name, mut all) in [("物語", tale), ("タイトル", title), ("盤", board), ("最後の面", deep), ("締めくくり", last)] {
         let first = all.remove(0).0;
         let n = all.len();
         let (sum, tris) = all.iter().fold((0.0, 0), |(s, t), a| (s + a.0, t.max(a.1)));
