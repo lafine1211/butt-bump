@@ -51,7 +51,7 @@ Look for "Butt Bump" in the app store.
 
 ### Mac
 
-1. Download `Butt-Bump-1.1.0-mac.zip` from the [release page](https://github.com/lafine1211/butt-bump/releases/latest).
+1. Download `Butt-Bump-1.2.0-mac.zip` from the [release page](https://github.com/lafine1211/butt-bump/releases/latest).
 2. Double-click it to unpack, then open "Butt Bump".
 
 Runs on Macs with Apple silicon or Intel, macOS 11 or later.
